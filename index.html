@@ -149,6 +149,8 @@
   }
   input::placeholder { color: #9aa3b3; }
   textarea { min-height: 80px; resize: vertical; }
+  .char-counter { font-size: 12px; color: var(--ink-soft); text-align: right; margin-top: 4px; }
+  .char-counter.limit { color: var(--err); font-weight: 600; }
 
   .btn {
     padding: 12px 24px;
@@ -614,7 +616,7 @@
     display: flex;
     align-items: flex-end;
     gap: 14px;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
     padding: 0 4px;
     color: #000000;
     font-weight: 700;
@@ -631,11 +633,41 @@
     padding-bottom: 2px;
   }
 
+  #placa-template .placa-obs {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+  #placa-template .placa-obs .lbl {
+    color: #000000;
+    font-weight: 700;
+    font-size: 34px;
+    text-decoration: underline;
+    margin-bottom: 6px;
+  }
+  #placa-template .placa-obs .val {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-end;
+    border-bottom: 4px solid #000000;
+    padding: 0 8px 4px;
+    color: #000000;
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1.2;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow: hidden;
+  }
+
   #placa-template .placa-resp {
     display: flex;
     align-items: flex-end;
     gap: 16px;
-    margin-top: auto;
+    flex: 0 0 auto;
     padding: 0 4px;
     white-space: nowrap;
   }
@@ -947,6 +979,11 @@
         </select>
       </div>
       <div class="field full">
+        <label for="placa-obs">Observações</label>
+        <textarea id="placa-obs" rows="2" maxlength="100" placeholder="Ex.: Informações adicionais sobre o palete."></textarea>
+        <div class="char-counter"><span id="placa-obs-count">0</span>/100 caracteres</div>
+      </div>
+      <div class="field full">
         <label for="placa-resp">Resp. (responsável da requisição)</label>
         <input type="text" id="placa-resp" placeholder="Ex.: Quem esta enviando.">
       </div>
@@ -1182,6 +1219,11 @@
       <span class="opt">SIM (<span class="box" id="placa-p-cont-sim"></span>)</span>
       <span>/</span>
       <span class="opt">NÃO (<span class="box" id="placa-p-cont-nao"></span>)</span>
+    </div>
+
+    <div class="placa-obs">
+      <span class="lbl">OBS.:</span>
+      <span class="val" id="placa-p-obs"></span>
     </div>
 
     <div class="placa-resp">
@@ -1724,7 +1766,7 @@ const rncDebouncedSave = debounce(() => rnc.save(), 400);
 /* ====================================================
    PLACAS PALETE
 ==================================================== */
-const PLACA_FIELDS = ['destino', 'solicitante', 'data', 'hora', 'dataSaida', 'container', 'resp'];
+const PLACA_FIELDS = ['destino', 'solicitante', 'data', 'hora', 'dataSaida', 'container', 'obs', 'resp'];
 
 const placa = {
   val(id) {
@@ -1755,6 +1797,7 @@ const placa = {
     if (!confirm('Limpar todos os campos da Placa de Palete?')) return;
     document.getElementById('placa-form').reset();
     this.save();
+    updateObsCount();
     toast('Formulário de Placa limpo');
   },
 
@@ -1776,6 +1819,7 @@ const placa = {
     document.getElementById('placa-p-dataSaida').textContent   = formatDateBR(data.dataSaida);
     document.getElementById('placa-p-cont-sim').textContent    = cont === 'sim' ? 'X' : '';
     document.getElementById('placa-p-cont-nao').textContent    = cont === 'não' ? 'X' : '';
+    document.getElementById('placa-p-obs').textContent         = data.obs || '';
     document.getElementById('placa-p-resp').textContent        = data.resp || '';
 
     await new Promise(r => setTimeout(r, 250));
@@ -1831,6 +1875,16 @@ const placa = {
 
 const placaDebouncedSave = debounce(() => placa.save(), 400);
 
+function updateObsCount() {
+  const ta = document.getElementById('placa-obs');
+  const out = document.getElementById('placa-obs-count');
+  if (!ta || !out) return;
+  const len = ta.value.length;
+  out.textContent = len;
+  const max = parseInt(ta.getAttribute('maxlength'), 10) || 100;
+  out.parentElement.classList.toggle('limit', len >= max);
+}
+
 // Auto uppercase para Placas Palete
 document.querySelectorAll('#placa-form input[type="text"]').forEach(inp => {
   inp.addEventListener('input', function() { this.value = this.value.toUpperCase(); });
@@ -1868,6 +1922,7 @@ const PLACA_LABELS = {
   hora: 'Hora',
   dataSaida: 'Data de saída',
   container: 'Contêiner',
+  obs: 'Observações',
   resp: 'Resp.'
 };
 const PLACA_DATE_FIELDS = ['data', 'dataSaida'];
@@ -1944,6 +1999,7 @@ const historico = {
         if (el && entry.items[f] !== undefined) el.value = entry.items[f];
       });
       placa.save();
+      updateObsCount();
       tabs.setActive('placa');
       toast('Dados carregados na Placa');
     } else if (entry.type === 'proto') {
@@ -2120,6 +2176,11 @@ window.addEventListener('DOMContentLoaded', () => {
     if (el) el.addEventListener('input', placaDebouncedSave);
     if (el) el.addEventListener('change', placaDebouncedSave);
   });
+
+  // Contador de caracteres da Observação
+  const obsTa = document.getElementById('placa-obs');
+  if (obsTa) obsTa.addEventListener('input', updateObsCount);
+  updateObsCount();
 
   // Restaura aba ativa
   const lastTab = loadJSON(STORE.ACTIVE_TAB, 'pc');
